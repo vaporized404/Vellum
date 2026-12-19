@@ -1,0 +1,48 @@
+local PLACE_HRR   = 101277003916102  -- Hyper Realistic Ragdoll
+local PLACE_TAEIS = 128516664027669  -- Throw An Egg Into Space
+
+local MAIN_URL = "https://raw.githubusercontent.com/vaporized404/Vellum/refs/heads/main/Main"
+
+local function warnBox(msg)
+  warn("[Vellum Loader] " .. tostring(msg))
+end
+
+local pid = game.PlaceId
+local mode
+if pid == PLACE_HRR then
+  mode = "ko"
+elseif pid == PLACE_TAEIS then
+  mode = "throw"
+else
+  return warnBox("unsupported place " .. tostring(pid) .. " — not loading")
+end
+
+if type(loadstring) ~= "function" then
+  return warnBox("executor has no loadstring")
+end
+
+local httpGet = game.HttpGet
+if type(httpGet) ~= "function" then
+  return warnBox("executor has no HttpGet")
+end
+
+if not MAIN_URL or MAIN_URL == "" or MAIN_URL:find("PUT_") then
+  return warnBox("MAIN_URL is not set")
+end
+
+getgenv().VellumMode = mode
+
+local ok, src = pcall(httpGet, game, MAIN_URL)
+if not ok or type(src) ~= "string" or src == "" then
+  return warnBox("download failed: " .. tostring(src))
+end
+
+local fn, err = loadstring(src, "vellum_main")
+if not fn then
+  return warnBox("compile failed: " .. tostring(err))
+end
+
+local success, runErr = pcall(fn)
+if not success then
+  warnBox("runtime error: " .. tostring(runErr))
+end
