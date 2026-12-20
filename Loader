@@ -1,48 +1,60 @@
-local PLACE_HRR   = 101277003916102  -- Hyper Realistic Ragdoll
-local PLACE_TAEIS = 128516664027669  -- Throw An Egg Into Space
+local GAMES = {
+    ["101277003916102"] = "ko",
+    ["128516664027669"] = "throw",
+    ["107192230357786"] = "fish",
+}
 
-local MAIN_URL = "https://raw.githubusercontent.com/vaporized404/Vellum/refs/heads/main/Main"
+local MAIN_URLS = {
+    "https://raw.githubusercontent.com/vaporized404/Vellum/refs/heads/main/Main",
+    "https://raw.githubusercontent.com/vaporized404/Vellum/main/Main",
+    "https://raw.githubusercontent.com/vaporized404/Vellum/refs/heads/master/Main",
+    "https://raw.githubusercontent.com/vaporized404/Vellum/master/Main",
+}
 
 local function warnBox(msg)
-  warn("[Vellum Loader] " .. tostring(msg))
+    warn("[Vellum Loader] " .. tostring(msg))
 end
 
-local pid = game.PlaceId
-local mode
-if pid == PLACE_HRR then
-  mode = "ko"
-elseif pid == PLACE_TAEIS then
-  mode = "throw"
-else
-  return warnBox("unsupported place " .. tostring(pid) .. " — not loading")
+local function fetchSource(urls)
+    for _, url in ipairs(urls) do
+        local ok, body = pcall(game.HttpGet, game, url)
+        if ok and type(body) == "string" and #body > 0 then
+            return body
+        end
+    end
+    return nil
+end
+
+local placeId = tostring(game.PlaceId)
+local mode    = GAMES[placeId]
+
+if not mode then
+    return warnBox("unsupported place: " .. placeId)
 end
 
 if type(loadstring) ~= "function" then
-  return warnBox("executor has no loadstring")
+    return warnBox("executor has no loadstring")
 end
 
-local httpGet = game.HttpGet
-if type(httpGet) ~= "function" then
-  return warnBox("executor has no HttpGet")
+if type(game.HttpGet) ~= "function" then
+    return warnBox("executor has no HttpGet")
 end
 
-if not MAIN_URL or MAIN_URL == "" or MAIN_URL:find("PUT_") then
-  return warnBox("MAIN_URL is not set")
+local source = fetchSource(MAIN_URLS)
+if not source then
+    return warnBox("download failed — every URL came back empty")
 end
 
-getgenv().VellumMode = mode
-
-local ok, src = pcall(httpGet, game, MAIN_URL)
-if not ok or type(src) ~= "string" or src == "" then
-  return warnBox("download failed: " .. tostring(src))
+local chunk, err = loadstring(source, "vellum_main")
+if not chunk then
+    return warnBox("compile failed: " .. tostring(err))
 end
 
-local fn, err = loadstring(src, "vellum_main")
-if not fn then
-  return warnBox("compile failed: " .. tostring(err))
+if getgenv then
+    getgenv().VellumMode = mode
 end
 
-local success, runErr = pcall(fn)
-if not success then
-  warnBox("runtime error: " .. tostring(runErr))
+local ok, runErr = pcall(chunk)
+if not ok then
+    warnBox("runtime error: " .. tostring(runErr))
 end
